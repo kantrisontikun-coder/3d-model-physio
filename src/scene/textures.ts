@@ -17,7 +17,7 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-/** Convert a grayscale height canvas into a tangent-space normal map DynamicTexture */
+/** Convert a grayscale height canvas into a crisp tangent-space normal map DynamicTexture */
 function heightToNormalTexture(
   name: string,
   heightCanvas: HTMLCanvasElement,
@@ -89,13 +89,13 @@ function drawBranchingVeins(
     let x = rand() * size;
     let y = rand() * size;
     let angle = rand() * Math.PI * 2;
-    const steps = 16 + Math.floor(rand() * 20);
-    const width = 0.8 + rand() * 1.4;
+    const steps = 18 + Math.floor(rand() * 24);
+    const width = 1.0 + rand() * 1.8;
 
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
-    hCtx.strokeStyle = 'rgba(210, 210, 210, 0.45)';
-    hCtx.lineWidth = width + 0.6;
+    hCtx.strokeStyle = 'rgba(225, 225, 225, 0.52)';
+    hCtx.lineWidth = width + 0.8;
 
     ctx.beginPath();
     hCtx.beginPath();
@@ -103,9 +103,9 @@ function drawBranchingVeins(
     hCtx.moveTo(x, y);
 
     for (let s = 0; s < steps; s++) {
-      angle += (rand() - 0.5) * 0.65;
-      x += Math.cos(angle) * 6.5;
-      y += Math.sin(angle) * 6.5;
+      angle += (rand() - 0.5) * 0.62;
+      x += Math.cos(angle) * 10.5;
+      y += Math.sin(angle) * 10.5;
       ctx.lineTo(x, y);
       hCtx.lineTo(x, y);
     }
@@ -130,7 +130,7 @@ export function createTissueTextures(
   style: TissueStyle,
   scene: Scene
 ): ProceduralTexturePair {
-  const size = 256;
+  const size = 512;
   const albedo = new DynamicTexture(`tex_${style}_albedo`, { width: size, height: size }, scene, true);
   const ctx = albedo.getContext() as CanvasRenderingContext2D;
 
@@ -145,64 +145,75 @@ export function createTissueTextures(
 
   switch (style) {
     case 'liver': {
-      ctx.fillStyle = '#7c2b2c';
+      // Rich mahogany-crimson hepatic parenchyma with fine lobule reticulation & capsular vessels
+      ctx.fillStyle = '#6b2024';
       ctx.fillRect(0, 0, size, size);
-      // Subtle hepatic lobule mottling
-      for (let i = 0; i < 420; i++) {
+      for (let i = 0; i < 950; i++) {
         const x = rand() * size;
         const y = rand() * size;
-        const r = 3 + rand() * 8;
-        ctx.fillStyle = rand() > 0.5 ? 'rgba(145, 58, 56, 0.24)' : 'rgba(84, 24, 28, 0.26)';
+        const r = 4 + rand() * 12;
+        ctx.fillStyle = rand() > 0.45 ? 'rgba(138, 44, 46, 0.28)' : 'rgba(64, 15, 20, 0.34)';
         ctx.beginPath();
         ctx.arc(x, y, r, 0, Math.PI * 2);
         ctx.fill();
 
-        hCtx.fillStyle = rand() > 0.5 ? 'rgba(155,155,155,0.28)' : 'rgba(105,105,105,0.28)';
+        hCtx.fillStyle = rand() > 0.5 ? 'rgba(168,168,168,0.34)' : 'rgba(92,92,92,0.34)';
         hCtx.beginPath();
         hCtx.arc(x, y, r, 0, Math.PI * 2);
         hCtx.fill();
       }
-      drawBranchingVeins(ctx, hCtx, size, 'rgba(65, 18, 28, 0.42)', 26, 101);
+      // Subtle micro-lobule outlines
+      for (let i = 0; i < 360; i++) {
+        const x = rand() * size;
+        const y = rand() * size;
+        const r = 3 + rand() * 6;
+        ctx.strokeStyle = 'rgba(54, 12, 16, 0.26)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      drawBranchingVeins(ctx, hCtx, size, 'rgba(52, 11, 20, 0.52)', 44, 101);
       break;
     }
 
     case 'stomach': {
-      ctx.fillStyle = '#c86a68';
+      ctx.fillStyle = '#c4585a';
       ctx.fillRect(0, 0, size, size);
-      // Smooth longitudinal muscular sheen + fine serosal vasculature
-      for (let i = 0; i < 64; i++) {
-        const y = (i / 64) * size;
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(225, 138, 132, 0.14)' : 'rgba(155, 68, 70, 0.12)';
-        ctx.fillRect(0, y, size, 3);
+      for (let i = 0; i < 96; i++) {
+        const y = (i / 96) * size;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(232, 134, 128, 0.18)' : 'rgba(142, 48, 54, 0.16)';
+        ctx.fillRect(0, y, size, 4);
+        hCtx.fillStyle = i % 2 === 0 ? 'rgba(155,155,155,0.28)' : 'rgba(105,105,105,0.28)';
+        hCtx.fillRect(0, y, size, 4);
       }
-      for (let i = 0; i < 240; i++) {
+      for (let i = 0; i < 380; i++) {
         const x = rand() * size;
         const y = rand() * size;
-        const r = 4 + rand() * 14;
-        ctx.fillStyle = rand() > 0.5 ? 'rgba(235, 150, 145, 0.12)' : 'rgba(140, 52, 58, 0.14)';
+        const r = 6 + rand() * 20;
+        ctx.fillStyle = rand() > 0.5 ? 'rgba(238, 144, 138, 0.15)' : 'rgba(128, 42, 48, 0.18)';
         ctx.beginPath();
         ctx.arc(x, y, r, 0, Math.PI * 2);
         ctx.fill();
       }
-      drawBranchingVeins(ctx, hCtx, size, 'rgba(130, 32, 46, 0.45)', 32, 202);
+      drawBranchingVeins(ctx, hCtx, size, 'rgba(124, 24, 38, 0.54)', 48, 202);
       break;
     }
 
     case 'rugae': {
-      // Deep corrugated gastric mucosal folds
-      ctx.fillStyle = '#a83c48';
+      ctx.fillStyle = '#922636';
       ctx.fillRect(0, 0, size, size);
-      for (let i = 0; i < 18; i++) {
-        const baseX = (i / 18) * size;
-        ctx.strokeStyle = 'rgba(232, 128, 138, 0.65)';
-        ctx.lineWidth = 6.5;
-        hCtx.strokeStyle = 'rgba(235, 235, 235, 0.85)';
-        hCtx.lineWidth = 7;
+      for (let i = 0; i < 22; i++) {
+        const baseX = (i / 22) * size;
+        ctx.strokeStyle = 'rgba(236, 120, 132, 0.72)';
+        ctx.lineWidth = 11;
+        hCtx.strokeStyle = 'rgba(242, 242, 242, 0.9)';
+        hCtx.lineWidth = 12;
 
         ctx.beginPath();
         hCtx.beginPath();
-        for (let y = 0; y <= size; y += 8) {
-          const wave = Math.sin((y / size) * Math.PI * 4 + i * 1.1) * 7;
+        for (let y = 0; y <= size; y += 12) {
+          const wave = Math.sin((y / size) * Math.PI * 4 + i * 1.1) * 12;
           if (y === 0) {
             ctx.moveTo(baseX + wave, y);
             hCtx.moveTo(baseX + wave, y);
@@ -214,11 +225,10 @@ export function createTissueTextures(
         ctx.stroke();
         hCtx.stroke();
 
-        // Dark mucosal crypt beside ridge
-        ctx.strokeStyle = 'rgba(92, 22, 34, 0.55)';
-        ctx.lineWidth = 3.5;
-        hCtx.strokeStyle = 'rgba(42, 42, 42, 0.75)';
-        hCtx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(78, 14, 26, 0.65)';
+        ctx.lineWidth = 5.5;
+        hCtx.strokeStyle = 'rgba(34, 34, 34, 0.82)';
+        hCtx.lineWidth = 6.5;
         ctx.stroke();
         hCtx.stroke();
       }
@@ -226,47 +236,48 @@ export function createTissueTextures(
     }
 
     case 'gallbladder': {
-      ctx.fillStyle = '#2d7a58';
+      ctx.fillStyle = '#1f7a4e';
       ctx.fillRect(0, 0, size, size);
-      for (let i = 0; i < 280; i++) {
+      for (let i = 0; i < 480; i++) {
         const x = rand() * size;
         const y = rand() * size;
-        const r = 3 + rand() * 10;
-        ctx.fillStyle = rand() > 0.45 ? 'rgba(72, 175, 118, 0.25)' : 'rgba(22, 78, 56, 0.28)';
+        const r = 5 + rand() * 15;
+        ctx.fillStyle = rand() > 0.45 ? 'rgba(66, 188, 118, 0.28)' : 'rgba(14, 72, 46, 0.34)';
         ctx.beginPath();
         ctx.arc(x, y, r, 0, Math.PI * 2);
         ctx.fill();
-        hCtx.fillStyle = rand() > 0.5 ? 'rgba(170,170,170,0.35)' : 'rgba(90,90,90,0.35)';
+        hCtx.fillStyle = rand() > 0.5 ? 'rgba(182,182,182,0.42)' : 'rgba(78,78,78,0.42)';
         hCtx.beginPath();
         hCtx.arc(x, y, r, 0, Math.PI * 2);
         hCtx.fill();
       }
-      drawBranchingVeins(ctx, hCtx, size, 'rgba(16, 65, 45, 0.5)', 20, 303);
+      drawBranchingVeins(ctx, hCtx, size, 'rgba(12, 58, 36, 0.56)', 30, 303);
       break;
     }
 
     case 'pancreas': {
-      // Classic cobblestone lobulated golden-ochre parenchyma
-      ctx.fillStyle = '#d4a353';
+      // Crisp cobblestone acinar lobules with distinct interlobular crevices
+      ctx.fillStyle = '#d49a3c';
       ctx.fillRect(0, 0, size, size);
-      for (let i = 0; i < 420; i++) {
+      for (let i = 0; i < 760; i++) {
         const x = rand() * size;
         const y = rand() * size;
-        const rx = 4 + rand() * 7;
-        const ry = 3 + rand() * 6;
-        ctx.fillStyle = rand() > 0.45 ? 'rgba(242, 206, 128, 0.45)' : 'rgba(178, 124, 52, 0.42)';
-        ctx.strokeStyle = 'rgba(135, 86, 36, 0.35)';
-        ctx.lineWidth = 1;
+        const rx = 6 + rand() * 11;
+        const ry = 5 + rand() * 9;
+        const rot = rand() * Math.PI;
+        ctx.fillStyle = rand() > 0.42 ? 'rgba(248, 210, 122, 0.54)' : 'rgba(176, 116, 40, 0.48)';
+        ctx.strokeStyle = 'rgba(116, 68, 24, 0.46)';
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.ellipse(x, y, rx, ry, rand() * Math.PI, 0, Math.PI * 2);
+        ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        hCtx.fillStyle = 'rgba(215, 215, 215, 0.55)';
-        hCtx.strokeStyle = 'rgba(55, 55, 55, 0.65)';
-        hCtx.lineWidth = 1.4;
+        hCtx.fillStyle = 'rgba(224, 224, 224, 0.65)';
+        hCtx.strokeStyle = 'rgba(42, 42, 42, 0.78)';
+        hCtx.lineWidth = 2.2;
         hCtx.beginPath();
-        hCtx.ellipse(x, y, rx, ry, rand() * Math.PI, 0, Math.PI * 2);
+        hCtx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
         hCtx.fill();
         hCtx.stroke();
       }
@@ -274,56 +285,64 @@ export function createTissueTextures(
     }
 
     case 'intestine': {
-      ctx.fillStyle = '#d68879';
+      // Vivid coral-salmon serosa with sharp circular plicae striations & rich mesenteric capillaries
+      ctx.fillStyle = '#d67464';
       ctx.fillRect(0, 0, size, size);
-      // Transverse plicae circular striations + delicate mesenteric capillaries
-      for (let y = 0; y < size; y += 9) {
-        ctx.fillStyle = 'rgba(240, 174, 158, 0.22)';
-        ctx.fillRect(0, y, size, 3);
-        ctx.fillStyle = 'rgba(166, 86, 78, 0.18)';
-        ctx.fillRect(0, y + 4, size, 2);
+      for (let y = 0; y < size; y += 14) {
+        ctx.fillStyle = 'rgba(248, 178, 160, 0.28)';
+        ctx.fillRect(0, y, size, 5);
+        ctx.fillStyle = 'rgba(146, 58, 52, 0.28)';
+        ctx.fillRect(0, y + 7, size, 4);
 
-        hCtx.fillStyle = 'rgba(190, 190, 190, 0.45)';
-        hCtx.fillRect(0, y, size, 3);
-        hCtx.fillStyle = 'rgba(85, 85, 85, 0.45)';
-        hCtx.fillRect(0, y + 4, size, 2);
+        hCtx.fillStyle = 'rgba(210, 210, 210, 0.58)';
+        hCtx.fillRect(0, y, size, 5);
+        hCtx.fillStyle = 'rgba(62, 62, 62, 0.58)';
+        hCtx.fillRect(0, y + 7, size, 4);
       }
-      drawBranchingVeins(ctx, hCtx, size, 'rgba(154, 48, 56, 0.44)', 36, 505);
+      for (let i = 0; i < 320; i++) {
+        const x = rand() * size;
+        const y = rand() * size;
+        const r = 5 + rand() * 14;
+        ctx.fillStyle = rand() > 0.5 ? 'rgba(245, 164, 146, 0.14)' : 'rgba(134, 48, 46, 0.16)';
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      drawBranchingVeins(ctx, hCtx, size, 'rgba(142, 34, 44, 0.55)', 54, 505);
       break;
     }
 
     case 'colon': {
-      ctx.fillStyle = '#b97165';
+      // Rich terracotta-rose with defined haustral creases & pale taenia coli band
+      ctx.fillStyle = '#b46055';
       ctx.fillRect(0, 0, size, size);
-      // Haustral transverse creases + subtle epiploic sheen
-      for (let y = 0; y < size; y += 22) {
-        ctx.fillStyle = 'rgba(128, 62, 58, 0.34)';
-        ctx.fillRect(0, y, size, 5);
-        ctx.fillStyle = 'rgba(222, 152, 138, 0.22)';
-        ctx.fillRect(0, y + 6, size, 10);
+      for (let y = 0; y < size; y += 36) {
+        ctx.fillStyle = 'rgba(104, 42, 40, 0.44)';
+        ctx.fillRect(0, y, size, 9);
+        ctx.fillStyle = 'rgba(228, 152, 136, 0.28)';
+        ctx.fillRect(0, y + 11, size, 16);
 
-        hCtx.fillStyle = 'rgba(58, 58, 58, 0.65)';
-        hCtx.fillRect(0, y, size, 5);
-        hCtx.fillStyle = 'rgba(205, 205, 205, 0.55)';
-        hCtx.fillRect(0, y + 6, size, 10);
+        hCtx.fillStyle = 'rgba(42, 42, 42, 0.78)';
+        hCtx.fillRect(0, y, size, 9);
+        hCtx.fillStyle = 'rgba(218, 218, 218, 0.65)';
+        hCtx.fillRect(0, y + 11, size, 16);
       }
-      // Taenia coli pale longitudinal ribbon stripe
-      ctx.fillStyle = 'rgba(234, 190, 174, 0.32)';
+      ctx.fillStyle = 'rgba(238, 194, 176, 0.36)';
       ctx.fillRect(size * 0.44, 0, size * 0.12, size);
-      drawBranchingVeins(ctx, hCtx, size, 'rgba(126, 38, 46, 0.38)', 28, 606);
+      drawBranchingVeins(ctx, hCtx, size, 'rgba(116, 30, 38, 0.48)', 42, 606);
       break;
     }
 
     case 'esophagus': {
-      ctx.fillStyle = '#cf7f77';
+      ctx.fillStyle = '#cb6f69';
       ctx.fillRect(0, 0, size, size);
-      for (let x = 0; x < size; x += 6) {
-        ctx.fillStyle = x % 12 === 0 ? 'rgba(232, 158, 148, 0.22)' : 'rgba(160, 74, 72, 0.18)';
-        ctx.fillRect(x, 0, 3, size);
-        hCtx.fillStyle = x % 12 === 0 ? 'rgba(175,175,175,0.4)' : 'rgba(95,95,95,0.4)';
-        hCtx.fillRect(x, 0, 3, size);
+      for (let x = 0; x < size; x += 10) {
+        ctx.fillStyle = x % 20 === 0 ? 'rgba(238, 158, 146, 0.26)' : 'rgba(148, 56, 56, 0.24)';
+        ctx.fillRect(x, 0, 5, size);
+        hCtx.fillStyle = x % 20 === 0 ? 'rgba(190,190,190,0.48)' : 'rgba(78,78,78,0.48)';
+        hCtx.fillRect(x, 0, 5, size);
       }
-      drawBranchingVeins(ctx, hCtx, size, 'rgba(140, 42, 52, 0.35)', 16, 707);
+      drawBranchingVeins(ctx, hCtx, size, 'rgba(132, 34, 44, 0.45)', 26, 707);
       break;
     }
   }
@@ -332,7 +351,7 @@ export function createTissueTextures(
   albedo.wrapU = 1;
   albedo.wrapV = 1;
 
-  const strength = style === 'rugae' || style === 'pancreas' ? 2.4 : style === 'colon' ? 2.0 : 1.5;
+  const strength = style === 'rugae' || style === 'pancreas' ? 3.0 : style === 'colon' || style === 'intestine' ? 2.4 : 1.9;
   const bump = heightToNormalTexture(`tex_${style}_bump`, heightCanvas, strength, scene);
 
   return { albedo, bump };

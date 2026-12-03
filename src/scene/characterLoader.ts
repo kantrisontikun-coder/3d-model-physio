@@ -9,8 +9,8 @@ import {
   Vector3,
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
-import type { MeshLayerItem } from '../types';
-import { createXRayHologramMaterial } from './materials';
+import type { BackgroundPreset, MeshLayerItem } from '../types';
+import { applyXRayTheme, createXRayHologramMaterial, updateXRayOpacity } from './materials';
 
 export interface LoadedCharacter {
   rootNode: TransformNode;
@@ -20,6 +20,7 @@ export interface LoadedCharacter {
   animationGroups: AnimationGroup[];
   worldBounds: { min: Vector3; max: Vector3; size: Vector3 };
   setXRayMode: (enabled: boolean, opacity?: number) => void;
+  setXRayTheme: (theme: BackgroundPreset) => void;
   setLayerVisible: (layerId: string, visible: boolean) => void;
   setAnimationPaused: (paused: boolean) => void;
   getXRayState: () => { enabled: boolean; opacity: number };
@@ -181,8 +182,8 @@ export async function loadCharacterModel(
     if (opacity !== undefined) {
       xrayOpacity = Math.max(0, Math.min(1, opacity));
     }
-    xrayMat.alpha = xrayOpacity;
-    xrayHairMat.alpha = xrayOpacity * 0.48;
+    updateXRayOpacity(xrayMat, xrayOpacity);
+    updateXRayOpacity(xrayHairMat, xrayOpacity * 0.45);
 
     for (const mesh of renderMeshes) {
       if (xrayEnabled) {
@@ -194,6 +195,11 @@ export async function loadCharacterModel(
       }
       mesh.renderingGroupId = 0;
     }
+  };
+
+  const setXRayTheme = (theme: BackgroundPreset) => {
+    applyXRayTheme(xrayMat, theme);
+    applyXRayTheme(xrayHairMat, theme);
   };
 
   const setLayerVisible = (layerId: string, visible: boolean) => {
@@ -223,6 +229,7 @@ export async function loadCharacterModel(
     animationGroups: result.animationGroups,
     worldBounds,
     setXRayMode,
+    setXRayTheme,
     setLayerVisible,
     setAnimationPaused,
     getXRayState: () => ({ enabled: xrayEnabled, opacity: xrayOpacity }),

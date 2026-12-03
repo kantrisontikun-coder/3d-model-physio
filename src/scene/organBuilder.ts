@@ -251,29 +251,33 @@ function buildStomachAssembly(
  * tapered Left Lobe crossing midline toward -X) via parametric sculpted loft.
  */
 function buildLiverMesh(parent: TransformNode, scene: Scene): Mesh {
-  const slices = 22;
-  const ringSteps = 26;
+  const slices = 28;
+  const ringSteps = 30;
   const pathArray: Vector3[][] = [];
 
-  // Span from Right lateral edge (+0.076) to Left lobe tip (-0.032)
+  // Span from fuller Right Lobe tucked under right costal margin (+0.092)
+  // to tapered Left Lobe draping slightly over the upper anterior stomach (-0.052)
   for (let i = 0; i <= slices; i++) {
-    const u = i / slices; // 0 = far right lobe (+X), 1 = tapered left lobe tip (-X)
-    const x = 0.076 - u * 0.108;
+    const u = i / slices; // 0 = far right lateral lobe (+X), 1 = tapered left lobe tip (-X)
+    const x = 0.092 - u * 0.144;
 
-    // Anatomical dome: tallest on right lobe tucked under right diaphragm, sloping smoothly toward left lobe
-    const domeTopY = 0.194 - 0.018 * Math.pow(u, 1.25) - 0.024 * Math.pow(Math.max(0, 0.16 - u) / 0.16, 2);
-    const baseBotY = 0.098 + 0.074 * Math.pow(u, 1.02);
+    // Anatomical diaphragmatic dome: broad, tall right lobe sloping smoothly across midline to left lobe
+    const rightRound = Math.pow(Math.max(0, 0.15 - u) / 0.15, 2);
+    const domeTopY = 0.214 - 0.024 * Math.pow(u, 1.18) - 0.028 * rightRound;
+    // Inferior border slopes obliquely upward along the costal margin from RLQ (+0.088) to left tip (+0.172)
+    const baseBotY = 0.088 + 0.084 * Math.pow(u, 0.94);
     const centerY = (domeTopY + baseBotY) * 0.5;
-    const halfY = Math.max(0.005, (domeTopY - baseBotY) * 0.5);
+    const halfY = Math.max(0.0045, (domeTopY - baseBotY) * 0.5);
 
-    // AP thickness tapers cleanly at both far-right costal tip and thin left lobe
-    const endTaper = Math.sin(Math.pow(u, 0.75) * Math.PI);
-    const halfZ = Math.max(0.005, 0.032 * Math.pow(endTaper, 0.62) * (1 - 0.22 * u));
-    // Liver curves slightly posteriorly on far right to follow ribcage contour
-    const centerZ = 0.008 - 0.015 * Math.pow(1 - u, 2.2) + 0.008 * u;
+    // Fuller AP volume on right lobe, tapering sleekly into thin left lobe wedge over anterior stomach
+    const endTaper = Math.sin(Math.pow(u, 0.72) * Math.PI);
+    const halfZ = Math.max(0.0045, 0.039 * Math.pow(endTaper, 0.58) * (1 - 0.34 * u));
 
-    // Subtle falciform ligament notch around u = 0.62 (near midline)
-    const falciformNotch = 1 - 0.12 * Math.exp(-Math.pow((u - 0.62) / 0.055, 2));
+    // Right lobe curves posteriorly with ribcage; left lobe sweeps gently anteriorly over upper stomach
+    const centerZ = 0.009 - 0.017 * Math.pow(1 - u, 2.1) + 0.016 * Math.pow(u, 1.35);
+
+    // Anatomical falciform ligament fissure separating right & left lobes around u = 0.60
+    const falciformNotch = 1 - 0.15 * Math.exp(-Math.pow((u - 0.60) / 0.048, 2));
 
     const ring: Vector3[] = [];
     for (let j = 0; j <= ringSteps; j++) {
@@ -281,15 +285,15 @@ function buildLiverMesh(parent: TransformNode, scene: Scene): Mesh {
       const ca = Math.cos(a); // +1 anterior, -1 posterior
       const sa = Math.sin(a); // +1 superior dome, -1 visceral inferior concavity
 
-      // Visceral (inferior-posterior) concavity where gallbladder & stomach tuck under!
       let yOff = sa * halfY * falciformNotch;
       let zOff = ca * halfZ * falciformNotch;
       if (sa < 0) {
-        yOff *= 0.85; // slightly concave inferior border
+        // Concave visceral surface cradling gallbladder & gastric impression
+        yOff *= 0.84;
       }
-      if (ca > 0 && sa < -0.2) {
-        // Sharp anatomical inferior anterior margin
-        zOff *= 0.82;
+      if (ca > 0 && sa < -0.15) {
+        // Crisp anatomical anterior inferior border
+        zOff *= 0.8;
       }
 
       ring.push(new Vector3(x, centerY + yOff, centerZ + zOff));
@@ -524,8 +528,9 @@ export function buildGiOrgansRig(scene: Scene): BuiltOrgansRig {
   duoMesh.parent = organGroups.duodenum;
   registerMesh('duodenum', duoMesh);
 
-  // 7. SMALL INTESTINE (Tightly coiled Jejunum & Ileum centered in umbilical zone,
-  //    kept well inside slim waist X ∈ [-0.046, +0.046] and Z ∈ [-0.014, +0.022])
+  // 7. SMALL INTESTINE (Jejunum & Ileum)
+  //    Preserve original bolus transit control path (siPts) untouched, while building
+  //    dense, tightly packed, multi-layered organic meandering coils strictly inside the colon frame.
   const siCtrl: Vector3[] = [
     new Vector3(-0.022, 0.052, -0.008),
     new Vector3(-0.036, 0.042, 0.008),
@@ -546,17 +551,79 @@ export function buildGiOrgansRig(scene: Scene): BuiltOrgansRig {
     new Vector3(0.042, -0.056, -0.002),
     new Vector3(0.055, -0.058, -0.006), // Ileocecal junction on RLQ (+X)
   ];
-  const { mesh: siMesh, curvePoints: siPts } = buildSculptedTube(
+  const siPts = Curve3.CreateCatmullRomSpline(siCtrl, 6, false).getPoints();
+
+  // Dense, tightly packed multi-layered organic meandering coils filling umbilical cavity
+  // Strictly bounded inside colon medial wall (|x| <= 0.041 + r ~0.0074 = 0.0484) and torso AP depth (z ∈ [-0.015, +0.020])
+  const siDenseCoilsCtrl: Vector3[] = [
+    // Deep posterior jejunal loops (z ≈ -0.013 .. +0.003)
+    new Vector3(-0.022, 0.050, -0.008), // Joins duodenojejunal flexure
+    new Vector3(-0.040, 0.041, -0.006),
+    new Vector3(-0.026, 0.029, -0.012),
+    new Vector3(-0.004, 0.038, -0.010),
+    new Vector3(0.018, 0.035, -0.013),
+    new Vector3(0.040, 0.034, -0.007),
+    new Vector3(0.034, 0.018, -0.014),
+    new Vector3(0.010, 0.022, -0.011),
+    new Vector3(-0.014, 0.016, -0.014),
+    new Vector3(-0.039, 0.019, -0.008),
+    new Vector3(-0.040, 0.001, -0.013),
+    new Vector3(-0.018, 0.004, -0.010),
+    new Vector3(0.008, -0.002, -0.014),
+    new Vector3(0.038, 0.002, -0.009),
+    new Vector3(0.040, -0.017, -0.013),
+    new Vector3(0.016, -0.014, -0.010),
+    new Vector3(-0.010, -0.022, -0.014),
+    new Vector3(-0.037, -0.018, -0.009),
+    new Vector3(-0.036, -0.038, -0.012),
+    new Vector3(-0.012, -0.036, -0.009),
+    new Vector3(0.014, -0.044, -0.013),
+    new Vector3(0.035, -0.038, -0.007),
+    new Vector3(0.028, -0.052, 0.000),
+    new Vector3(0.002, -0.054, 0.006),
+    new Vector3(-0.026, -0.052, 0.004),
+    // Transition forward into dense anterior/superficial meandering jejunum & ileum coils (z ≈ +0.005 .. +0.019)
+    new Vector3(-0.038, -0.042, 0.011),
+    new Vector3(-0.018, -0.030, 0.017),
+    new Vector3(-0.039, -0.016, 0.012),
+    new Vector3(-0.020, -0.006, 0.018),
+    new Vector3(-0.038, 0.010, 0.012),
+    new Vector3(-0.026, 0.028, 0.016),
+    new Vector3(-0.036, 0.040, 0.010),
+    new Vector3(-0.014, 0.039, 0.016),
+    new Vector3(0.002, 0.025, 0.019),
+    new Vector3(0.022, 0.036, 0.014),
+    new Vector3(0.039, 0.026, 0.009),
+    new Vector3(0.020, 0.014, 0.018),
+    new Vector3(-0.004, 0.012, 0.018),
+    new Vector3(-0.022, 0.002, 0.015),
+    new Vector3(0.002, -0.004, 0.019),
+    new Vector3(0.026, 0.004, 0.016),
+    new Vector3(0.040, -0.008, 0.008),
+    new Vector3(0.022, -0.016, 0.018),
+    new Vector3(-0.004, -0.018, 0.019),
+    new Vector3(-0.024, -0.028, 0.014),
+    new Vector3(-0.002, -0.034, 0.018),
+    new Vector3(0.024, -0.028, 0.015),
+    new Vector3(0.039, -0.040, 0.008),
+    new Vector3(0.018, -0.046, 0.015),
+    new Vector3(-0.008, -0.048, 0.014),
+    new Vector3(0.014, -0.056, 0.008),
+    new Vector3(0.038, -0.055, 0.002),
+    new Vector3(0.054, -0.058, -0.006), // Ileocecal junction into Cecum (+X)
+  ];
+
+  const { mesh: siMesh } = buildSculptedTube(
     'organ_small_intestine_coils',
-    siCtrl,
-    6,
-    14,
+    siDenseCoilsCtrl,
+    4,
+    12,
     (t) => {
-      // Subtle segmentation ripples, slightly narrower in distal ileum
+      // Natural tapering from jejunum to distal ileum with subtle peristaltic/plicae undulation
       const taper = 1 - 0.14 * t;
-      const ripple = 1 + 0.06 * Math.sin(t * 75);
-      const r = 0.0084 * taper * ripple;
-      return { rx: r, rz: r * 0.92 };
+      const ripple = 1 + 0.08 * Math.sin(t * 165);
+      const r = 0.0076 * taper * ripple;
+      return { rx: r, rz: r * 0.9 };
     },
     scene,
     false

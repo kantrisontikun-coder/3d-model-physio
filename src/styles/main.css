@@ -248,6 +248,28 @@ body,
   padding: 6px 8px;
 }
 
+.bg-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  flex-shrink: 0;
+}
+
+.bg-swatch-dark {
+  background: #0b1116;
+}
+
+.bg-swatch-neutral {
+  background: #555f69;
+}
+
+.bg-swatch-light {
+  background: #edf2f5;
+  border-color: rgba(15, 23, 30, 0.45);
+}
+
 /* Middle Workspace Grid */
 .hud-middle {
   flex: 1;

@@ -12,6 +12,8 @@ export type MealPresetId = 'pork_leg_rice' | 'sticky_rice_sweet' | 'water';
 
 export type CameraPreset = 'front' | 'right' | 'back' | 'iso';
 
+export type BackgroundPreset = 'dark' | 'neutral' | 'light';
+
 export interface Vec3Config {
   x: number;
   y: number;
@@ -165,6 +167,7 @@ export interface OrganBoundEntry {
 
 export interface GiDebugApi {
   setCameraPreset: (preset: CameraPreset) => void;
+  setBackgroundPreset: (preset: BackgroundPreset) => void;
   setXRayMode: (enabled: boolean, opacity?: number) => void;
   setLandmarksVisible: (visible: boolean) => void;
   setStomachCutaway: (enabled: boolean) => void;

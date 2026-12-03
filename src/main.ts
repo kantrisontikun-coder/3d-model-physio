@@ -31,6 +31,9 @@ async function bootstrap(): Promise<void> {
     onLandmarksChanged: (visible) => {
       hud?.syncLandmarksUi(visible);
     },
+    onBackgroundChanged: (preset) => {
+      hud?.syncBackgroundUi(preset);
+    },
   });
 
   try {
@@ -41,6 +44,10 @@ async function bootstrap(): Promise<void> {
     window.__GI_DEBUG__ = {
       setCameraPreset: (preset) => {
         sceneManager.setCameraPreset(preset, true);
+        sceneManager.scene.render();
+      },
+      setBackgroundPreset: (preset) => {
+        sceneManager.setBackgroundPreset(preset);
         sceneManager.scene.render();
       },
       setXRayMode: (enabled, opacity) => {

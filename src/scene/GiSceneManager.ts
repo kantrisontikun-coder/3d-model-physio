@@ -9,12 +9,14 @@ import {
   ImageProcessingConfiguration,
   MeshBuilder,
   PBRMaterial,
+  PointLight,
   PointerEventTypes,
   Scene,
   Vector3,
 } from '@babylonjs/core';
 import defaultCalibrationJson from '../config/calibration.json';
 import type {
+  BackgroundPreset,
   CalibrationConfig,
   CameraPreset,
   MeshLayerItem,
@@ -79,6 +81,7 @@ export interface GiSceneCallbacks {
   onLoadProgress?: (pct: number) => void;
   onXRayChanged?: (enabled: boolean, opacity: number) => void;
   onLandmarksChanged?: (visible: boolean) => void;
+  onBackgroundChanged?: (preset: BackgroundPreset) => void;
 }
 
 export class GiSceneManager {
@@ -91,6 +94,8 @@ export class GiSceneManager {
   private organsRig: BuiltOrgansRig | null = null;
   private simVisuals: GiSimulationVisuals | null = null;
   private landmarksRig: AnatomicalLandmarksRig | null = null;
+  private floorMat: PBRMaterial;
+  private ringMat: PBRMaterial;
 
   private calibration: CalibrationConfig;
   private spineInitialPos: Vector3 | null = null;
@@ -99,6 +104,7 @@ export class GiSceneManager {
   private stomachCutaway = false;
   private liverTransparent = false;
   private selectedOrgan: OrganId | null = null;
+  private backgroundPreset: BackgroundPreset = 'dark';
 
   // Smooth camera transition target
   private camLerpTarget: { alpha: number; beta: number; radius: number; target: Vector3 } | null = null;
@@ -120,8 +126,8 @@ export class GiSceneManager {
     this.scene.imageProcessingConfiguration.toneMappingEnabled = true;
     this.scene.imageProcessingConfiguration.toneMappingType =
       ImageProcessingConfiguration.TONEMAPPING_ACES;
-    this.scene.imageProcessingConfiguration.exposure = 1.05;
-    this.scene.imageProcessingConfiguration.contrast = 1.15;
+    this.scene.imageProcessingConfiguration.exposure = 1.12;
+    this.scene.imageProcessingConfiguration.contrast = 1.2;
 
     // Studio camera framed nicely on the torso + full silhouette
     this.camera = new ArcRotateCamera(
@@ -142,38 +148,49 @@ export class GiSceneManager {
     this.camera.panningSensibility = 1200;
     this.camera.inertia = 0.78;
 
-    // Clean 3-point Clinical Studio Lighting calibrated for PBR clearcoat & tissue pigments
+    // Studio Lighting calibrated for rich PBR tissue pigments, moist clearcoat sheen, and crevice depth
     const hemi = new HemisphericLight('light_hemi', new Vector3(0, 1, 0.25), this.scene);
-    hemi.intensity = 0.58;
-    hemi.diffuse = new Color3(0.95, 0.97, 1.0);
-    hemi.groundColor = new Color3(0.16, 0.2, 0.24);
+    hemi.intensity = 0.46;
+    hemi.diffuse = new Color3(0.98, 0.98, 1.0);
+    hemi.groundColor = new Color3(0.14, 0.16, 0.2);
 
-    const keyLight = new DirectionalLight('light_key', new Vector3(-0.42, -0.52, -0.74), this.scene);
+    const keyLight = new DirectionalLight('light_key', new Vector3(-0.38, -0.48, -0.78), this.scene);
     keyLight.position = new Vector3(1.8, 2.4, 2.2);
-    keyLight.intensity = 1.25;
-    keyLight.diffuse = new Color3(1.0, 0.97, 0.94);
+    keyLight.intensity = 1.18;
+    keyLight.diffuse = new Color3(1.0, 0.97, 0.93);
 
-    const rimLight = new DirectionalLight('light_rim', new Vector3(0.55, -0.25, 0.8), this.scene);
+    const rimLight = new DirectionalLight('light_rim', new Vector3(0.52, -0.22, 0.82), this.scene);
     rimLight.position = new Vector3(-1.8, 1.8, -2.0);
-    rimLight.intensity = 0.65;
-    rimLight.diffuse = new Color3(0.62, 0.88, 1.0);
+    rimLight.intensity = 0.72;
+    rimLight.diffuse = new Color3(0.86, 0.94, 1.0);
 
     const fillLight = new DirectionalLight('light_fill', new Vector3(0.68, -0.22, -0.52), this.scene);
     fillLight.position = new Vector3(-2.0, 1.4, 1.6);
-    fillLight.intensity = 0.52;
-    fillLight.diffuse = new Color3(0.9, 0.94, 1.0);
+    fillLight.intensity = 0.48;
+    fillLight.diffuse = new Color3(0.95, 0.96, 1.0);
+
+    // Local surgical studio accent light near anterior abdomen to sculpt coil crevices & clearcoat highlights
+    const organFrontLight = new PointLight('light_organ_front', new Vector3(0.14, 1.18, 0.44), this.scene);
+    organFrontLight.intensity = 0.34;
+    organFrontLight.range = 1.6;
+    organFrontLight.diffuse = new Color3(1.0, 0.95, 0.9);
+
+    const organBackLight = new PointLight('light_organ_back', new Vector3(-0.12, 1.14, -0.44), this.scene);
+    organBackLight.intensity = 0.3;
+    organBackLight.range = 1.6;
+    organBackLight.diffuse = new Color3(0.96, 0.97, 1.0);
 
     // Subtle clinical pedestal disc at y = 0 for spatial grounding
     const floor = MeshBuilder.CreateDisc('studio_floor', { radius: 1.15, tessellation: 64 }, this.scene);
     floor.rotation.x = Math.PI / 2;
     floor.position.y = -0.001;
     floor.isPickable = false;
-    const floorMat = new PBRMaterial('mat_studio_floor', this.scene);
-    floorMat.albedoColor = new Color3(0.08, 0.12, 0.16);
-    floorMat.metallic = 0.15;
-    floorMat.roughness = 0.62;
-    floorMat.alpha = 0.85;
-    floor.material = floorMat;
+    this.floorMat = new PBRMaterial('mat_studio_floor', this.scene);
+    this.floorMat.albedoColor = new Color3(0.08, 0.12, 0.16);
+    this.floorMat.metallic = 0.15;
+    this.floorMat.roughness = 0.62;
+    this.floorMat.alpha = 0.85;
+    floor.material = this.floorMat;
 
     // Subtle pedestal rim ring
     const floorRing = MeshBuilder.CreateTorus(
@@ -183,11 +200,11 @@ export class GiSceneManager {
     );
     floorRing.position.y = 0.002;
     floorRing.isPickable = false;
-    const ringMat = new PBRMaterial('mat_floor_ring', this.scene);
-    ringMat.albedoColor = new Color3(0.16, 0.72, 0.76);
-    ringMat.emissiveColor = new Color3(0.08, 0.36, 0.4);
-    ringMat.roughness = 0.3;
-    floorRing.material = ringMat;
+    this.ringMat = new PBRMaterial('mat_floor_ring', this.scene);
+    this.ringMat.albedoColor = new Color3(0.16, 0.72, 0.76);
+    this.ringMat.emissiveColor = new Color3(0.08, 0.36, 0.4);
+    this.ringMat.roughness = 0.3;
+    floorRing.material = this.ringMat;
 
     // GlowLayer for physiological hormone signals & bolus
     this.glowLayer = new GlowLayer('gi_glow_layer', this.scene, {
@@ -340,6 +357,35 @@ export class GiSceneManager {
 
   getXRayState(): { enabled: boolean; opacity: number } {
     return this.character?.getXRayState() ?? { enabled: true, opacity: 0.28 };
+  }
+
+  setBackgroundPreset(preset: BackgroundPreset): void {
+    this.backgroundPreset = preset;
+    if (preset === 'light') {
+      this.scene.clearColor = new Color4(0.935, 0.948, 0.96, 1.0);
+      this.floorMat.albedoColor = new Color3(0.84, 0.87, 0.9);
+      this.floorMat.alpha = 0.75;
+      this.ringMat.albedoColor = new Color3(0.24, 0.38, 0.5);
+      this.ringMat.emissiveColor = new Color3(0.04, 0.08, 0.12);
+    } else if (preset === 'neutral') {
+      this.scene.clearColor = new Color4(0.24, 0.27, 0.305, 1.0);
+      this.floorMat.albedoColor = new Color3(0.18, 0.21, 0.25);
+      this.floorMat.alpha = 0.85;
+      this.ringMat.albedoColor = new Color3(0.2, 0.68, 0.74);
+      this.ringMat.emissiveColor = new Color3(0.06, 0.26, 0.3);
+    } else {
+      this.scene.clearColor = new Color4(0.043, 0.067, 0.086, 1.0);
+      this.floorMat.albedoColor = new Color3(0.08, 0.12, 0.16);
+      this.floorMat.alpha = 0.85;
+      this.ringMat.albedoColor = new Color3(0.16, 0.72, 0.76);
+      this.ringMat.emissiveColor = new Color3(0.08, 0.36, 0.4);
+    }
+    this.character?.setXRayTheme(preset);
+    this.callbacks.onBackgroundChanged?.(preset);
+  }
+
+  getBackgroundPreset(): BackgroundPreset {
+    return this.backgroundPreset;
   }
 
   getMeshLayers(): MeshLayerItem[] {

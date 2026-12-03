@@ -3,6 +3,7 @@ import { MEAL_LIST, MEAL_PRESETS } from '../physiology/meals';
 import { ORGANS_DATA } from '../physiology/organsData';
 import type { GiSceneManager } from '../scene/GiSceneManager';
 import type {
+  BackgroundPreset,
   CalibrationConfig,
   CameraPreset,
   MealPresetId,
@@ -66,6 +67,7 @@ export class GiHudController {
   private toastEl!: HTMLElement;
 
   private xrayToggleBtn!: HTMLButtonElement;
+  private bgSwitcherBtn!: HTMLButtonElement;
   private xrayOpacitySlider!: HTMLInputElement;
   private xrayOpacityNum!: HTMLElement;
   private landmarksCheckbox!: HTMLInputElement;
@@ -119,6 +121,7 @@ export class GiHudController {
           </div>
 
           <button type="button" id="btn-xray" class="btn ${xray.enabled ? 'active' : ''}" title="เปิด/ปิดโหมด X-Ray">X-Ray</button>
+          <button type="button" id="btn-bg-mode" class="btn" title="สลับสีพื้นหลัง (Dark / Neutral / Light)"><span class="bg-swatch bg-swatch-dark"></span>Dark</button>
           <button type="button" id="btn-cutaway" class="btn" title="ผ่าดูกระเพาะอาหาร (Rugae & Chyme)">ผ่ากระเพาะ</button>
           <button type="button" id="btn-liver-alpha" class="btn" title="ทำให้ตับโปร่งใสเพื่อเห็นถุงน้ำดี">ตับโปร่งใส</button>
           <button type="button" id="btn-telemetry-toggle" class="btn ${!isMobile ? 'active' : ''}" title="แสดง/ซ่อนแผงสรีรวิทยา">กราฟ</button>
@@ -429,6 +432,7 @@ export class GiHudController {
     this.toastEl = this.root.querySelector('#hud-toast')!;
 
     this.xrayToggleBtn = this.root.querySelector('#btn-xray')!;
+    this.bgSwitcherBtn = this.root.querySelector('#btn-bg-mode')!;
     this.xrayOpacitySlider = this.root.querySelector('#slider-xray-opacity')!;
     this.xrayOpacityNum = this.root.querySelector('#num-xray-opacity')!;
     this.landmarksCheckbox = this.root.querySelector('#chk-landmarks')!;
@@ -469,6 +473,14 @@ export class GiHudController {
     this.xrayToggleBtn.addEventListener('click', () => {
       const cur = this.sceneManager.getXRayState();
       this.sceneManager.setXRayMode(!cur.enabled);
+    });
+
+    // Background color switcher (cycles Dark -> Neutral -> Light)
+    const bgCycle: BackgroundPreset[] = ['dark', 'neutral', 'light'];
+    this.bgSwitcherBtn.addEventListener('click', () => {
+      const cur = this.sceneManager.getBackgroundPreset();
+      const next = bgCycle[(bgCycle.indexOf(cur) + 1) % bgCycle.length];
+      this.sceneManager.setBackgroundPreset(next);
     });
 
     // Cutaway stomach
@@ -716,6 +728,15 @@ export class GiHudController {
 
   syncLandmarksUi(visible: boolean): void {
     this.landmarksCheckbox.checked = visible;
+  }
+
+  syncBackgroundUi(preset: BackgroundPreset): void {
+    const labelMap: Record<BackgroundPreset, string> = {
+      dark: 'Dark',
+      neutral: 'Neutral',
+      light: 'Light',
+    };
+    this.bgSwitcherBtn.innerHTML = `<span class="bg-swatch bg-swatch-${preset}"></span>${labelMap[preset]}`;
   }
 
   showOrganCard(organId: OrganId): void {
